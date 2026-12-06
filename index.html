@@ -110,6 +110,8 @@
   .dur .flag.alert{background:var(--alert);color:#fff}
   .dur .limit{font-size:11px;color:var(--text-faint);margin-left:6px;font-weight:400}
   .skills{font-size:12px;color:var(--text-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+  .callroute{font-size:13px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .callroute.wrap{color:var(--text-faint)}
   .kebab{width:20px;height:20px;fill:rgba(0,0,0,.54);cursor:pointer;vertical-align:middle}
   tr.row-alert td:first-child{box-shadow:inset 3px 0 0 var(--alert)}
   tr.row-warn td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
@@ -230,6 +232,7 @@
           <thead><tr>
             <th class="sortable" data-key="name">Name<span class="arrow"></span></th>
             <th class="sortable" data-key="state">Agent State<span class="arrow"></span></th>
+            <th class="sortable" data-key="route">Route<span class="arrow"></span></th>
             <th class="sortable" data-key="dur">Duration<span class="arrow"></span></th>
             <th style="width:44px"></th>
           </tr></thead>
@@ -355,6 +358,13 @@ const limitsFor = st => LIMITS[st] || [null,null];
 const agents = AGENTS_RAW.map(([full,state,d])=>{
   const m=full.match(/^(.*) \((\d+)\)$/); return {name:m[1], ext:m[2], state, dur:parseDur(d), skills:skillsFor(m[2])};
 });
+/* Illustrative: which route each on-call agent is handling (picked from routes in their skill groups) */
+const ON_CALL = new Set(['Talking','Hold','Ringing','ACW']);
+agents.forEach(a=>{
+  if(!ON_CALL.has(a.state)){ a.route=''; return; }
+  const options=Object.keys(ROUTE_GROUP).filter(r=>a.skills.includes(ROUTE_GROUP[r]));
+  a.route = options.length ? options[(+a.ext*7)%options.length] : '';
+});
 const calls = CALLS_RAW.map(([route,w])=>({route,wait:parseHMS(w),group:ROUTE_GROUP[route]}));
 
 let sort={key:'name',dir:'asc'}, qsort={key:'max',dir:'desc'};
@@ -364,8 +374,9 @@ const PERSON='<svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.
 const KEBAB='<svg class="kebab" viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>';
 const path = k => `<svg viewBox="0 -960 960 960"><path d="${ICONS[k]}"/></svg>`;
 
+const routeKey = a => a.route || '\uffff';
 const overScore = a => { const [w,r]=limitsFor(a.state); const lv=level(a.dur,[w,r]); return lv==='alert'?2e6+a.dur: lv==='warn'?1e6+a.dur : a.dur/1000; };
-function cmp(a,b,key,dir){ const va=key==='over'?overScore(a):a[key], vb=key==='over'?overScore(b):b[key]; const r=typeof va==='number'?va-vb:String(va).localeCompare(String(vb)); return dir==='asc'?r:-r; }
+function cmp(a,b,key,dir){ const va=key==='over'?overScore(a):key==='route'?routeKey(a):a[key], vb=key==='over'?overScore(b):key==='route'?routeKey(b):b[key]; const r=typeof va==='number'?va-vb:String(va).localeCompare(String(vb)); return dir==='asc'?r:-r; }
 
 /* ---------- Route stats ---------- */
 function routeStats(){
@@ -425,9 +436,10 @@ function renderAgents(){
     return `<tr class="${rc}">
       <td><div class="agent"><span class="avatar" style="border-color:${color}">${PERSON}</span>${esc(a.name)} <span class="ext">${a.ext}</span>${why?`<span class="why">${why}</span>`:''}</div></td>
       <td><span class="state" style="background:${color}" title="${esc(a.state)}">${path(icon)}<span>${esc(a.state)}</span></span></td>
+      <td><div class="callroute ${a.state==='ACW'?'wrap':''}" title="${a.route?esc(a.route)+(a.state==='ACW'?' (wrap-up)':''):''}">${esc(a.route)}</div></td>
       <td class="dur">${durHtml}</td>
       <td>${KEBAB}</td></tr>`;
-  }).join('') || `<tr><td colspan="4" style="color:var(--text-faint);text-align:center">No agents match</td></tr>`;
+  }).join('') || `<tr><td colspan="5" style="color:var(--text-faint);text-align:center">No agents match</td></tr>`;
   document.getElementById('agentMeta').textContent = `${rows.length} of ${agents.length} logged in`;
   document.getElementById('agentsCard').classList.toggle('routing',!!sel);
   const banner=document.getElementById('banner');
