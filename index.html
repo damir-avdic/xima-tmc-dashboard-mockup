@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Supervisor View feature request (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --xima-navy:#0c4673; --xima-blue:#167ed0; --xima-teal:#47cdbc;
+    --app-bg:#fafafa; --text:rgba(0,0,0,.87); --text-muted:rgba(0,0,0,.54); --text-faint:rgba(0,0,0,.45);
+    --divider:rgba(0,0,0,.12); --outline:#a6a6a6; --th-bg:#f5f5f5;
+    --state-talking:#577590; --state-hold:#6d5790; --state-dnd:#f8961e; --state-ready:#43aa8b;
+    --warn:#e08a00; --warn-bg:#fff4e0; --alert:#d64545; --alert-bg:#fdecec;
+    --ok:#43aa8b; --ok-bg:#e8f6f1;
+    --row-h:36px;
+  }
+  body.comfortable{--row-h:52px}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:Roboto,Arial,sans-serif;font-size:16px;letter-spacing:.5px;color:var(--text);background:var(--app-bg)}
+  button{font:inherit;letter-spacing:inherit}
+
+  /* Sidebar */
+  .sidenav{position:fixed;inset:0 auto 0 0;width:72px;background:var(--xima-navy);display:flex;flex-direction:column;align-items:center;padding-top:12px;gap:6px;z-index:10}
+  .user{width:35px;height:35px;border-radius:50%;background:var(--xima-teal);color:#fff;font-size:14px;font-weight:500;display:flex;align-items:center;justify-content:center;margin-bottom:14px}
+  .nav-btn{width:40px;height:40px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer}
+  .nav-btn svg{width:24px;height:24px;fill:currentColor}
+  .nav-btn.active{background:var(--xima-blue)}
+
+  /* Header + tabs */
+  .main{margin-left:72px;min-height:100%;display:flex;flex-direction:column}
+  .titlebar{display:flex;align-items:center;justify-content:space-between;padding:16px 40px 8px;background:#fff}
+  .titlebar h1{font-size:24px;font-weight:400;color:#0d0d0d;margin:0}
+  .help{width:24px;height:24px;fill:var(--xima-blue)}
+  .tabbar{display:flex;align-items:center;justify-content:space-between;padding:0 40px;background:#fff;box-shadow:inset 0 -1px 0 0 #d9d9d9;height:55px;gap:16px}
+  .tabs{display:flex;height:100%}
+  .tab{padding:0 24px;height:55px;display:flex;align-items:center;font-size:14px;letter-spacing:1.25px;color:#0d0d0d;cursor:pointer;position:relative;white-space:nowrap}
+  .tab.active{color:var(--xima-blue)}
+  .tab.active::after{content:"";position:absolute;left:0;right:0;bottom:0;border-top:2px solid var(--xima-blue)}
+  .tools{display:flex;align-items:center;gap:12px}
+  .select{width:260px;height:40px;border:1px solid var(--outline);border-radius:4px;display:flex;align-items:center;padding:0 12px 0 16px;font-size:14px;background:#fff;position:relative}
+  .select select{border:0;outline:0;font:inherit;letter-spacing:inherit;background:transparent;width:100%;cursor:pointer;appearance:none;color:var(--text)}
+  .select::after{content:"";border:5px solid transparent;border-top-color:rgba(0,0,0,.54);margin-top:5px;pointer-events:none}
+  .seg{display:flex;border:1px solid var(--outline);border-radius:4px;overflow:hidden;height:40px}
+  .seg button{border:0;background:#fff;padding:0 10px;cursor:pointer;display:flex;align-items:center;color:var(--text-muted)}
+  .seg button+button{border-left:1px solid var(--outline)}
+  .seg button.on{background:#e8f1fa;color:var(--xima-blue)}
+  .seg svg,.icon-btn svg{width:22px;height:22px;fill:currentColor}
+  .icon-btn{width:40px;height:40px;border-radius:50%;border:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text-muted)}
+  .icon-btn:hover{background:rgba(0,0,0,.05)}
+
+  /* Summary tiles */
+  .tiles{display:flex;gap:12px;padding:20px 40px 0;flex-wrap:wrap}
+  .tile{flex:1;min-width:120px;background:#fff;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.08);padding:10px 14px 10px 16px;cursor:pointer;border:0;text-align:left;position:relative;overflow:hidden;transition:box-shadow .15s}
+  .tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+  .tile:hover{box-shadow:0 2px 6px rgba(0,0,0,.18)}
+  .tile.on{outline:2px solid var(--c);outline-offset:-2px}
+  .tile .lbl{font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.8px;display:flex;align-items:center;gap:6px}
+  .tile .lbl svg{width:16px;height:16px;fill:var(--c)}
+  .tile .val{font-size:28px;font-weight:500;line-height:36px;font-variant-numeric:tabular-nums}
+  .tile .sub{font-size:12px;color:var(--text-faint);min-height:16px}
+  .tile .sub.warn{color:var(--warn)} .tile .sub.alert{color:var(--alert)}
+  .tile.static{cursor:default}
+  .tiles .gap{width:12px}
+
+  /* Content layout */
+  .content{display:flex;gap:20px;padding:16px 40px 20px;align-items:flex-start;flex:1;min-height:0}
+  .card{background:#fff;border-radius:4px;box-shadow:0 2px 1px -1px rgba(0,0,0,.2),0 1px 1px 0 rgba(0,0,0,.14),0 1px 3px 0 rgba(0,0,0,.12);overflow:hidden}
+  .agents{flex:3 1 0;min-width:0}
+  .queue{flex:2 1 0;min-width:0}
+  .card-head{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid #d9d9d9;min-height:56px;gap:12px}
+  .card-head h2{font-size:18px;font-weight:500;letter-spacing:-.2px;margin:0}
+  .meta{font-size:13px;color:var(--text-faint)}
+  .scroll{max-height:calc(100vh - 300px);min-height:300px;overflow:auto}
+
+  /* Filter banner */
+  .banner{display:none;align-items:center;gap:10px;padding:8px 20px;font-size:13px;background:#e8f1fa;border-bottom:1px solid #cfe0f1;color:var(--xima-navy)}
+  .banner.show{display:flex}
+  .banner b{font-weight:500}
+  .banner .spacer{flex:1}
+  .chip-btn{white-space:nowrap;flex:none;border:1px solid currentColor;background:transparent;color:inherit;border-radius:14px;padding:2px 10px;font-size:12px;cursor:pointer}
+  .chip-btn.on{background:var(--xima-navy);color:#fff;border-color:var(--xima-navy)}
+
+  /* Tables */
+  table{width:100%;border-collapse:collapse}
+  th{position:sticky;top:0;z-index:1;background:#fff;text-align:left;font-size:13px;font-weight:500;height:40px;padding:0 12px;border-bottom:1px solid var(--divider);white-space:nowrap;user-select:none}
+  th:first-child,td:first-child{padding-left:20px}
+  th.sortable{cursor:pointer} th.sortable:hover{color:var(--xima-blue)}
+  .arrow{display:inline-block;width:14px;margin-left:4px;opacity:0;font-size:11px}
+  th.sorted .arrow{opacity:1} th.sortable:hover .arrow{opacity:.4} th.sorted:hover .arrow{opacity:1}
+  td{font-size:14px;letter-spacing:.25px;height:var(--row-h);padding:0 12px;border-bottom:1px solid var(--divider)}
+  tbody tr{transition:opacity .15s,background .15s}
+
+  /* Agent rows */
+  .agents tbody tr:hover td{background:#f7f9fb}
+  .agent{display:flex;align-items:center;gap:8px;white-space:nowrap}
+  .ext{color:var(--text-faint);font-size:12px}
+  .avatar{width:24px;height:24px;border-radius:50%;border:2px solid;background:#e0e0e0;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;flex:none}
+  body.comfortable .avatar{width:30px;height:30px;border-width:3px}
+  .avatar svg{width:18px;height:18px;fill:#9e9e9e;margin-bottom:-2px}
+  .state{display:inline-flex;align-items:center;height:24px;padding:0 8px 0 6px;width:170px;color:#fff;border-radius:2px}
+  body.comfortable .state{height:34px;width:180px;border-radius:0}
+  .state svg{width:18px;height:18px;fill:#fff;flex:none}
+  body.comfortable .state svg{width:24px;height:24px}
+  .state span{margin-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+  .dur{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .dur .flag{display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border-radius:10px;font-weight:500}
+  .dur .flag.warn{background:var(--warn-bg);color:#a35f00}
+  .dur .flag.alert{background:var(--alert);color:#fff}
+  .dur .limit{font-size:11px;color:var(--text-faint);margin-left:6px;font-weight:400}
+  .skills{font-size:12px;color:var(--text-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+  .kebab{width:20px;height:20px;fill:rgba(0,0,0,.54);cursor:pointer;vertical-align:middle}
+  tr.row-alert td:first-child{box-shadow:inset 3px 0 0 var(--alert)}
+  tr.row-warn td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+  /* route highlight */
+  .agents.routing tbody tr.dim{opacity:.28}
+  .agents.routing tbody tr.can-take td{background:var(--ok-bg)}
+  .agents.routing tbody tr.can-take td:first-child{box-shadow:inset 4px 0 0 var(--ok)}
+  .agents.routing tbody tr.skilled td:first-child{box-shadow:inset 4px 0 0 #9bb3c9}
+  .why{font-size:11px;color:var(--text-faint);margin-left:8px}
+  .can-take .why{color:#2c7a62;font-weight:500}
+
+  /* Queue rows */
+  .queue table{table-layout:fixed}
+  .queue th{background:var(--th-bg)}
+  .queue col.c-wait{width:72px}.queue col.c-agents{width:100px}.queue col.c-max{width:150px}
+  .queue th.num,.queue td.num{text-align:right}
+  .queue th.ctr,.queue td.ctr{text-align:center}
+  .queue td{height:auto;min-height:var(--row-h);padding-top:6px;padding-bottom:6px}
+  .queue tbody tr.qrow{cursor:pointer}
+  .queue tbody tr.qrow:hover td{background:#f4f8fc}
+  .queue tbody tr.sel td{background:#e8f1fa}
+  .queue tbody tr.sel td:first-child{box-shadow:inset 4px 0 0 var(--xima-blue)}
+  .route{font-weight:500;color:var(--xima-navy);font-size:13px;line-height:17px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .group{font-size:11px;color:var(--text-faint);margin-top:1px}
+  .count{display:inline-block;min-width:24px;text-align:center;font-size:12px;font-weight:500;color:#fff;background:var(--xima-navy);border-radius:12px;padding:1px 7px;line-height:18px}
+  .avail{display:inline-flex;align-items:baseline;gap:3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .avail b{font-size:15px;font-weight:500;color:var(--text)}
+  .avail.none b{color:var(--alert)}
+  .avail small{font-size:12px;color:var(--text-faint)}
+  .maxw{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+  .maxw span{font-size:13px;font-variant-numeric:tabular-nums;font-weight:500;line-height:16px}
+  .maxw.warn span{color:#a35f00} .maxw.alert span{color:var(--alert)}
+  .maxw .track{width:100%;height:6px;border-radius:3px;background:#eee;overflow:hidden}
+  .maxw .bar{height:100%;background:#9fb4c8;border-radius:3px;transition:width .4s}
+  .maxw.warn .bar{background:#f2b33d} .maxw.alert .bar{background:var(--alert)}
+  .totals td{font-weight:500;background:var(--th-bg);font-size:13px}
+  .legend{display:flex;gap:14px;padding:10px 20px;font-size:12px;color:var(--text-faint);border-top:1px solid var(--divider);flex-wrap:wrap}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  .note{font-size:11px;color:var(--text-faint);padding:0 20px 10px}
+
+  /* Settings drawer */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.32);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:440px;background:#fff;box-shadow:-4px 0 16px rgba(0,0,0,.2);transform:translateX(100%);transition:transform .25s;z-index:21;display:flex;flex-direction:column}
+  body.settings .scrim{opacity:1;pointer-events:auto}
+  body.settings .drawer{transform:none}
+  .drawer header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #d9d9d9}
+  .drawer h3{margin:0;font-size:20px;font-weight:500;letter-spacing:-.3px}
+  .drawer .body{flex:1;overflow:auto;padding:8px 20px 20px}
+  .drawer h4{font-size:13px;font-weight:500;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted);margin:18px 0 4px}
+  .drawer p{font-size:13px;color:var(--text-muted);margin:0 0 10px;line-height:18px}
+  .lim{display:grid;grid-template-columns:1fr 92px 92px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #f0f0f0}
+  .lim.head{font-size:12px;color:var(--text-faint);border:0;padding-bottom:0}
+  .lim .nm{display:flex;align-items:center;gap:8px;font-size:14px}
+  .lim .sw{width:12px;height:12px;border-radius:2px;flex:none}
+  .field{display:flex;align-items:center;border:1px solid var(--outline);border-radius:4px;height:32px;padding:0 8px;gap:4px}
+  .field:focus-within{border-color:var(--xima-blue);box-shadow:0 0 0 1px var(--xima-blue)}
+  .field input{border:0;outline:0;width:100%;font:inherit;font-size:14px;letter-spacing:0;text-align:right;background:transparent}
+  .field small{font-size:12px;color:var(--text-faint)}
+  .field.warn{border-left:3px solid var(--warn)} .field.alert{border-left:3px solid var(--alert)}
+  .drawer footer{display:flex;justify-content:space-between;gap:8px;padding:12px 20px;border-top:1px solid #d9d9d9}
+  .btn{height:36px;padding:0 16px;border-radius:4px;border:1px solid var(--outline);background:#fff;cursor:pointer;font-size:14px}
+  .btn.primary{background:var(--xima-navy);color:#fff;border-color:var(--xima-navy)}
+</style>
+</head>
+<body>
+
+<nav class="sidenav" aria-label="Main">
+  <div class="user">SV</div>
+  <div class="nav-btn" title="AI Insights"><svg viewBox="0 -960 960 960"><path d="m240-198 79-32q-10-29-18.5-59T287-349l-47 32v119Zm160-42h160q18-40 29-97.5T600-455q0-99-33-187.5T480-779q-54 48-87 136.5T360-455q0 60 11 117.5t29 97.5Zm23.5-223.5Q400-487 400-520t23.5-56.5Q447-600 480-600t56.5 23.5Q560-553 560-520t-23.5 56.5Q513-440 480-440t-56.5-23.5ZM720-198v-119l-47-32q-5 30-13.5 60T641-230l79 32ZM480-881q99 72 149.5 183T680-440l84 56q17 11 26.5 29t9.5 38v237l-199-80H359L160-80v-237q0-20 9.5-38t26.5-29l84-56q0-147 50.5-258T480-881Z"/></svg></div>
+  <div class="nav-btn" title="Reports"><svg viewBox="0 -960 960 960"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520ZM240-800v200-200 640-640Z"/></svg></div>
+  <div class="nav-btn active" title="Realtime"><svg viewBox="0 -960 960 960"><path d="M120-120v-80l80-80v160h-80Zm160 0v-240l80-80v320h-80Zm160 0v-320l80 81v239h-80Zm160 0v-239l80-80v319h-80Zm160 0v-400l80-80v480h-80ZM120-327v-113l280-280 160 160 280-280v113L560-447 400-607 120-327Z"/></svg></div>
+  <div class="nav-btn" title="User Management"><svg viewBox="0 -960 960 960"><path d="M287-527q-47-47-47-113t47-113q47-47 113-47t113 47q47 47 47 113t-47 113q-47 47-113 47t-113-47ZM80-160v-112q0-33 17-62t47-44q51-26 115-44t141-18h14q6 0 12 2-8 18-13.5 37.5T404-360h-4q-71 0-127.5 18T180-306q-9 5-14.5 14t-5.5 20v32h252q6 21 16 41.5t22 38.5H80Zm560 40-12-60q-12-5-22.5-10.5T584-204l-58 18-40-68 46-40q-2-14-2-26t2-26l-46-40 40-68 58 18q11-8 21.5-13.5T628-460l12-60h80l12 60q12 5 22.5 11t21.5 15l58-20 40 70-46 40q2 12 2 25t-2 25l46 40-40 68-58-18q-11 8-21.5 13.5T732-180l-12 60h-80Zm96.5-143.5Q760-287 760-320t-23.5-56.5Q713-400 680-400t-56.5 23.5Q600-353 600-320t23.5 56.5Q647-240 680-240t56.5-23.5Zm-280-320Q480-607 480-640t-23.5-56.5Q433-720 400-720t-56.5 23.5Q320-673 320-640t23.5 56.5Q367-560 400-560t56.5-23.5ZM400-640Zm12 400Z"/></svg></div>
+  <div class="nav-btn" title="Contact Center"><svg viewBox="0 -960 960 960"><path d="M0-240v-63q0-43 44-70t116-27q13 0 25 .5t23 2.5q-14 21-21 44t-7 48v65H0Zm240 0v-65q0-32 17.5-58.5T307-410q32-20 76.5-30t96.5-10q53 0 97.5 10t76.5 30q32 20 49 46.5t17 58.5v65H240Zm540 0v-65q0-26-6.5-49T754-397q11-2 22.5-2.5t23.5-.5q72 0 116 26.5t44 70.5v63H780Zm-455-80h311q-10-20-55.5-35T480-370q-55 0-100.5 15T325-320ZM160-440q-33 0-56.5-23.5T80-520q0-34 23.5-57t56.5-23q34 0 57 23t23 57q0 33-23 56.5T160-440Zm640 0q-33 0-56.5-23.5T720-520q0-34 23.5-57t56.5-23q34 0 57 23t23 57q0 33-23 56.5T800-440Zm-320-40q-50 0-85-35t-35-85q0-51 35-85.5t85-34.5q51 0 85.5 34.5T600-600q0 50-34.5 85T480-480Zm0-80q17 0 28.5-11.5T520-600q0-17-11.5-28.5T480-640q-17 0-28.5 11.5T440-600q0 17 11.5 28.5T480-560Zm1 240Zm-1-280Z"/></svg></div>
+  <div class="nav-btn" title="IVR"><svg viewBox="0 -960 960 960"><path d="M600-120v-120H440v-400h-80v120H80v-320h280v120h240v-120h280v320H600v-120h-80v320h80v-120h280v320H600ZM160-760v160-160Zm520 400v160-160Zm0-400v160-160Zm0 160h120v-160H680v160Zm0 400h120v-160H680v160ZM160-600h120v-160H160v160Z"/></svg></div>
+  <div class="nav-btn" title="API"><svg viewBox="0 -960 960 960"><path d="m480-400-80-80 80-80 80 80-80 80Zm-85-235L295-735l185-185 185 185-100 100-85-85-85 85ZM225-295 40-480l185-185 100 100-85 85 85 85-100 100Zm510 0L635-395l85-85-85-85 100-100 185 185-185 185ZM480-40 295-225l100-100 85 85 85-85 100 100L480-40Z"/></svg></div>
+  <div class="nav-btn" title="External"><svg viewBox="0 -960 960 960"><path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h280v80H200v560h560v-280h80v280q0 33-23.5 56.5T760-120H200Zm188-212-56-56 372-372H560v-80h280v280h-80v-144L388-332Z"/></svg></div>
+  <div class="nav-btn" title="AI"><svg viewBox="0 -960 960 960"><path d="M160-360q-50 0-85-35t-35-85q0-50 35-85t85-35v-80q0-33 23.5-56.5T240-760h120q0-50 35-85t85-35q50 0 85 35t35 85h120q33 0 56.5 23.5T800-680v80q50 0 85 35t35 85q0 50-35 85t-85 35v160q0 33-23.5 56.5T720-120H240q-33 0-56.5-23.5T160-200v-160Zm242.5-97.5Q420-475 420-500t-17.5-42.5Q385-560 360-560t-42.5 17.5Q300-525 300-500t17.5 42.5Q335-440 360-440t42.5-17.5Zm240 0Q660-475 660-500t-17.5-42.5Q625-560 600-560t-42.5 17.5Q540-525 540-500t17.5 42.5Q575-440 600-440t42.5-17.5ZM320-280h320v-80H320v80Zm-80 80h480v-480H240v480Zm240-240Z"/></svg></div>
+  <div class="nav-btn" title="Settings"><svg viewBox="0 -960 960 960"><path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z"/></svg></div>
+</nav>
+
+<div class="main">
+  <div class="titlebar"><h1>Realtime</h1><svg class="help" viewBox="0 -960 960 960"><path d="M478-240q21 0 35.5-14.5T528-290q0-21-14.5-35.5T478-340q-21 0-35.5 14.5T428-290q0 21 14.5 35.5T478-240Zm-36-154h74q0-33 7.5-52t42.5-52q26-26 41-49.5t15-56.5q0-56-41-86t-97-30q-57 0-92.5 30T342-618l66 26q5-18 22.5-39t53.5-21q32 0 48 17.5t16 38.5q0 20-12 37.5T506-526q-44 39-54 59t-10 73Zm38 314q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg></div>
+  <div class="tabbar">
+    <div class="tabs">
+      <div class="tab">Wallboards</div><div class="tab">Loops</div>
+      <div class="tab active">Supervisor View</div>
+      <div class="tab">Call Monitor</div><div class="tab">Messaging Monitor</div>
+    </div>
+    <div class="tools">
+      <label class="select">
+        <select id="sortSelect" aria-label="Sort agents">
+          <option value="name|asc">Sort by agent name (ASC)</option>
+          <option value="name|desc">Sort by agent name (DESC)</option>
+          <option value="state|asc">Sort by agent state (ASC)</option>
+          <option value="dur|desc">Sort by duration (longest first)</option>
+          <option value="over|desc">Sort by over limit (worst first)</option>
+        </select>
+      </label>
+      <div class="seg" role="radiogroup" aria-label="Row density">
+        <button id="denseBtn" class="on" title="Compact rows"><svg viewBox="0 -960 960 960"><path d="M120-200v-80h720v80H120Zm0-160v-80h720v80H120Zm0-160v-80h720v80H120Zm0-160v-80h720v80H120Z"/></svg></button>
+        <button id="comfyBtn" title="Comfortable rows"><svg viewBox="0 -960 960 960"><path d="M120-240v-80h720v80H120Zm0-200v-80h720v80H120Zm0-200v-80h720v80H120Z"/></svg></button>
+      </div>
+      <button class="icon-btn" id="openSettings" title="Time limits"><svg viewBox="0 -960 960 960"><path d="M360-840v-80h240v80H360Zm80 440h80v-240h-80v240Zm40 320q-74 0-139.5-28.5T226-186q-49-49-77.5-114.5T120-440q0-74 28.5-139.5T226-694q49-49 114.5-77.5T480-800q62 0 119 20t107 58l56-56 56 56-56 56q38 50 58 107t20 119q0 74-28.5 139.5T734-186q-49 49-114.5 77.5T480-80Zm0-80q116 0 198-82t82-198q0-116-82-198t-198-82q-116 0-198 82t-82 198q0 116 82 198t198 82Zm0-280Z"/></svg></button>
+    </div>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="content">
+    <section class="card agents" id="agentsCard">
+      <div class="card-head">
+        <h2>Agents</h2>
+        <span class="meta" id="agentMeta"></span>
+      </div>
+      <div class="banner" id="banner"></div>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th class="sortable" data-key="name">Name<span class="arrow"></span></th>
+            <th class="sortable" data-key="state">Agent State<span class="arrow"></span></th>
+            <th class="sortable" data-key="dur">Duration<span class="arrow"></span></th>
+            <th style="width:44px"></th>
+          </tr></thead>
+          <tbody id="agentBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="card queue">
+      <div class="card-head">
+        <h2>Calls in Queue</h2>
+        <span class="meta">Click a route to see who can take it</span>
+      </div>
+      <div class="scroll">
+        <table>
+          <colgroup><col><col class="c-wait"><col class="c-agents"><col class="c-max"></colgroup>
+          <thead><tr>
+            <th class="sortable" data-qkey="route">Route Name<span class="arrow"></span></th>
+            <th class="sortable ctr" data-qkey="count" title="Calls waiting">Waiting<span class="arrow"></span></th>
+            <th class="sortable ctr" data-qkey="logged" title="Logged-in agents / total agents with this skill">Agents<span class="arrow"></span></th>
+            <th class="sortable num" data-qkey="max">Max Wait<span class="arrow"></span></th>
+          </tr></thead>
+          <tbody id="queueBody"></tbody>
+        </table>
+      </div>
+      <div class="legend">
+        <span><b style="color:var(--text);font-weight:500">x</b> / y = logged in / total in skill</span>
+        <span><span class="dot" style="background:#f2b33d"></span>Wait <span id="lgWarn"></span>+</span>
+        <span><span class="dot" style="background:var(--alert)"></span>Wait <span id="lgAlert"></span>+</span>
+      </div>
+      <div class="note">Mockup with sample data only. Names, routes and numbers are made up.</div>
+    </aside>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" aria-label="Time limits">
+  <header>
+    <h3>Time limits</h3>
+    <button class="icon-btn" id="closeSettings" title="Close"><svg viewBox="0 -960 960 960"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg></button>
+  </header>
+  <div class="body">
+    <p>Flag agents who stay in a state too long. Enter minutes:seconds (e.g. 2:30) or just minutes. Leave a box empty to turn that flag off. Saved in this browser.</p>
+    <h4>Agent states</h4>
+    <div class="lim head"><span>State</span><span>Amber after</span><span>Red after</span></div>
+    <div id="limitRows"></div>
+    <h4>Calls in queue</h4>
+    <div class="lim head"><span></span><span>Amber after</span><span>Red after</span></div>
+    <div id="queueLimitRow"></div>
+  </div>
+  <footer>
+    <button class="btn" id="resetLimits">Reset to defaults</button>
+    <button class="btn primary" id="doneSettings">Done</button>
+  </footer>
+</aside>
+
+<script>
+const ICONS = {
+  talking:'M760-480q0-117-81.5-198.5T480-760v-80q75 0 140.5 28.5t114 77q48.5 48.5 77 114T840-480h-80Zm-160 0q0-50-35-85t-85-35v-80q83 0 141.5 58.5T680-480h-80Zm198 360q-125 0-247-54.5T329-329Q229-429 174.5-551T120-798q0-18 12-30t30-12h162q14 0 25 9.5t13 22.5l26 140q2 16-1 27t-11 19l-97 98q20 37 47.5 71.5T387-386q31 31 65 57.5t72 48.5l94-94q9-9 23.5-13.5T670-390l138 28q14 4 23 14.5t9 23.5v162q0 18-12 30t-30 12ZM241-600l66-66-17-94h-89q5 41 14 81t26 79Zm358 358q39 17 79.5 27t81.5 13v-88l-94-19-67 67ZM241-600Zm358 358Z',
+  hold:'M600-560v-280h80v280h-80Zm160 0v-280h80v280h-80Zm38 440q-129 0-251.5-57.5t-217-152q-94.5-94.5-152-217T120-798q0-18 12-30t30-12h162q14 0 25 9t13 23l26 140q2 14-.5 25.5T376-622l-97 98q42 72 105.5 135T524-280l94-94q9-9 23.5-13.5T670-390l138 28q14 3 23 13.5t9 24.5v162q0 18-12 30t-30 12ZM241-600l66-66-17-94h-89q5 41 14 81t26 79Zm358 358q39 17 79.5 27t81.5 13v-88l-94-19-67 67ZM241-600Zm358 358Z',
+  dnd:'M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z',
+  ringing:'m136-144-92-90q-12-12-12-28t12-28q88-95 203-142.5T480-480q118 0 232.5 47.5T916-290q12 12 12 28t-12 28l-92 90q-11 11-25.5 12t-26.5-8l-116-88q-8-6-12-14t-4-18v-114q-38-12-78-19t-82-7q-42 0-82 7t-78 19v114q0 10-4 18t-12 14l-116 88q-12 9-26.5 8T136-144Zm104-202q-29 15-56 34.5T128-268l40 40 72-56v-62Zm480 2v60l72 56 40-38q-29-26-56-45t-56-33Zm-480-2Zm480 2ZM440-680v-200h80v200h-80Zm264 114-56-58 142-142 56 58-142 142Zm-448 0L114-708l56-58 142 142-56 58Z',
+  ready:'m424-296 282-282-56-56-226 226-114-114-56 56 170 170Zm56 216q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z'
+};
+
+const AGENTS_RAW = [["Alex Nguyen (523)", "Talking", "59s"], ["Jordan Patel (408)", "Talking", "1m 30s"], ["Priya Smith (519)", "Talking", "18s"], ["Ben Brown (201)", "Hold", "4m 8s"], ["Chloe Wilson (161)", "Talking", "5m 15s"], ["Daniel Taylor (135)", "Toilet", "3m 9s"], ["Ella Martin (163)", "ACW", "9s"], ["Farid Lee (180)", "Hold", "4m 16s"], ["Grace Walker (193)", "Client Support", "5m 39s"], ["Hamish Hall (508)", "Talking", "3m 24s"], ["Isla Young (503)", "Talking", "2m 29s"], ["Jack King (128)", "Talking", "10s"], ["Kiara Wright (524)", "Talking", "35s"], ["Liam Scott (304)", "ACW", "17s"], ["Maya Green (505)", "Talking", "2m 55s"], ["Noah Baker (510)", "Talking", "35s"], ["Olive Adams (309)", "Talking", "3m 11s"], ["Pete Hill (403)", "Ready", "5s"], ["Quinn Clark (175)", "Talking", "34s"], ["Ruby Lewis (525)", "Talking", "2m 1s"], ["Sam Moore (144)", "Client Support", "3m 39s"], ["Tara Ward (140)", "Talking", "7s"], ["Umar Price (138)", "Ready", "49s"], ["Vera Bell (156)", "Dedicated Team", "37m 36s"], ["Will Cole (191)", "ACW", "7s"], ["Xavier Ford (407)", "Talking", "23s"], ["Yasmin Grant (520)", "Ready", "8s"], ["Zoe Hayes (188)", "Dedicated Team", "23m 15s"], ["Aaron James (513)", "Talking", "25s"], ["Bella Kelly (401)", "Talking", "11s"], ["Cody Lane (160)", "Ready", "13m 30s"], ["Dana Mills (507)", "Talking", "2m 20s"], ["Eli Nash (189)", "Lunch Break 30 Minutes", "1m 19s"], ["Fiona Owen (124)", "Toilet", "4m 29s"], ["Gus Page (197)", "Talking", "1m 57s"], ["Hana Reed (500)", "Talking", "3m 6s"], ["Ivan Shaw (159)", "Talking", "3m 15s"], ["Jess Tate (129)", "Talking", "3m 24s"], ["Kai Vance (302)", "Talking", "3m 37s"], ["Lena Webb (127)", "Talking", "1m 47s"], ["Marco Fox (405)", "Ready", "5s"], ["Nina Day (522)", "Ringing", "21s"], ["Oscar Rose (516)", "Talking", "1m 46s"], ["Paige Hunt (131)", "Dedicated Team", "32m 11s"], ["Reid Wood (530)", "Ready", "12s"], ["Sofia Ross (512)", "Talking", "0s"], ["Theo Dean (166)", "Client Support", "1m 43s"], ["Uma Lowe (310)", "Hold", "1m 21s"]];
+
+const CALLS_RAW = [
+["Harbourline Realty","00:03:04"],["B Coastal Restoration - 1000101","00:02:55"],["B Swift Plumbing Co - 1000102","00:00:54"],["B Clear Path Legal - 1000103","00:00:51"],["B Metro Parking - 1000104","00:00:40"],
+["B Northside Trades - 1000201","00:03:25"],["B Northside Trades - 1000201","00:03:01"],["B SafeStart Training - 1000202","00:01:52"],["B Bluegum Supplies - 1000203","00:01:49"],["B Bridgeview Consulting - 1000204","00:01:45"],["B Fresh Carpet Care - 1000205","00:01:07"],["B Ridgeway Engineers - 1000206","00:01:06"],["B K&M Services - 1000207","00:01:02"],["B Solaris Energy - 1000208","00:00:49"],
+["Liftright Equipment (Sales)","00:02:41"],["Handy Helpers IVR - 1-1","00:01:33"],
+["Daily Press","00:02:16"],["Daily Press","00:01:28"],["Daily Press","00:00:39"],["Daily Press","00:00:04"],["Daily Press","00:00:03"],
+["Daily Press Delivery Issues - Dedicated","00:01:48"],["Daily Press Delivery Issues - Dedicated","00:01:40"],["Daily Press Delivery Issues - Dedicated","00:00:51"],
+["Sparkle Cleaners NZ","00:00:09"],["NZ Access Transport","00:01:37"]
+];
+
+
+
+/* ---------- Route -> skill group (from Call Monitor grouping) ---------- */
+const ROUTE_GROUP = {
+  "Harbourline Realty":"General AU","B Coastal Restoration - 1000101":"General AU","B Swift Plumbing Co - 1000102":"General AU","B Clear Path Legal - 1000103":"General AU","B Metro Parking - 1000104":"General AU",
+  "B Northside Trades - 1000201":"Priority Accounts","B SafeStart Training - 1000202":"Priority Accounts","B Bluegum Supplies - 1000203":"Priority Accounts","B Bridgeview Consulting - 1000204":"Priority Accounts","B Fresh Carpet Care - 1000205":"Priority Accounts","B Ridgeway Engineers - 1000206":"Priority Accounts","B K&M Services - 1000207":"Priority Accounts","B Solaris Energy - 1000208":"Priority Accounts",
+  "Liftright Equipment (Sales)":"Complex 1","Handy Helpers IVR - 1-1":"Franchise","Daily Press":"Media","Daily Press Delivery Issues - Dedicated":"Media Deliveries","Sparkle Cleaners NZ":"NZ Experienced","NZ Access Transport":"NZ Transport"
+};
+/* Illustrative agent skills by extension range */
+function skillsFor(ext){
+  const e=+ext, s=new Set();
+  if(e>=500){ ['General AU','Priority Accounts','NZ Experienced'].forEach(x=>s.add(x)); if(e%3===0) s.add('NZ Transport'); }
+  else if(e>=400){ ['General AU','Priority Accounts','Franchise'].forEach(x=>s.add(x)); if(e%2) s.add('NZ Experienced'); }
+  else if(e>=300){ ['Media','Media Deliveries','Complex 1'].forEach(x=>s.add(x)); }
+  else { ['Complex 1','Franchise','General AU'].forEach(x=>s.add(x)); if(e%2) s.add('Media'); if(e%3===0) s.add('NZ Transport'); if(e>=180) s.add('Priority Accounts'); }
+  return [...s];
+}
+
+/* Illustrative logged-out headcount per skill group (Supervisor View only lists logged-in agents) */
+const OFFLINE_IN_GROUP = {"General AU":30,"Priority Accounts":22,"Complex 1":18,"Franchise":15,"Media":12,"Media Deliveries":4,"NZ Experienced":8,"NZ Transport":6};
+
+/* ---------- State styling ---------- */
+const STATE_STYLE = {Talking:['talking','var(--state-talking)'],Ringing:['ringing','var(--state-talking)'],Hold:['hold','var(--state-hold)'],Ready:['ready','var(--state-ready)'],ACW:['ringing','var(--state-dnd)']};
+const styleFor = s => STATE_STYLE[s] || ['dnd','var(--state-dnd)'];
+const category = s => s==='Ready'?'ready': (s==='Talking'||s==='Ringing')?'talking': s==='Hold'?'hold': s==='ACW'?'acw':'notready';
+
+/* ---------- Time limits (seconds), editable in the drawer ---------- */
+const DEFAULT_LIMITS = {
+  "Talking":[360,600],"Ringing":[20,40],"Hold":[120,240],"ACW":[60,120],"Ready":[null,null],
+  "Toilet":[300,600],"Lunch Break 30 Minutes":[1800,2100],"Client Support":[600,1200],"Team Support":[600,1200],"Dedicated Team":[2700,3600],
+  "__queue":[60,120]
+};
+let LIMITS;
+try{ LIMITS = Object.assign(structuredClone(DEFAULT_LIMITS), JSON.parse(localStorage.getItem('xima-mock-limits')||'{}')); }catch(e){ LIMITS = structuredClone(DEFAULT_LIMITS); }
+const saveLimits = ()=>{ try{ localStorage.setItem('xima-mock-limits', JSON.stringify(LIMITS)); }catch(e){} };
+
+/* ---------- Helpers ---------- */
+const parseDur = s => { let t=0; s.replace(/(\d+)\s*([hms])/g,(_,n,u)=>{t+=n*({h:3600,m:60,s:1})[u]}); return t; };
+const parseHMS = s => s.split(':').reduce((a,b)=>a*60+ +b,0);
+const fmtDur = t => { const h=Math.floor(t/3600), m=Math.floor(t%3600/60), s=t%60; return h?`${h}h ${m}m`:m?`${m}m ${s}s`:`${s}s`; };
+const fmtShort = t => t==null?'':t>=3600?`${+(t/3600).toFixed(1)}h`:t>=60?`${+(t/60).toFixed(1)}m`:`${t}s`;
+const fmtHMS = t => [Math.floor(t/3600),Math.floor(t%3600/60),t%60].map(n=>String(n).padStart(2,'0')).join(':');
+const esc = s => s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const level = (t,[a,r]) => (r!=null&&t>=r)?'alert':(a!=null&&t>=a)?'warn':'';
+const limitsFor = st => LIMITS[st] || [null,null];
+
+const agents = AGENTS_RAW.map(([full,state,d])=>{
+  const m=full.match(/^(.*) \((\d+)\)$/); return {name:m[1], ext:m[2], state, dur:parseDur(d), skills:skillsFor(m[2])};
+});
+const calls = CALLS_RAW.map(([route,w])=>({route,wait:parseHMS(w),group:ROUTE_GROUP[route]}));
+
+let sort={key:'name',dir:'asc'}, qsort={key:'max',dir:'desc'};
+let tileFilter=null, selectedRoute=null, onlyRoute=false;
+
+const PERSON='<svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8V24h19.2v-4.8c0-3.2-6.4-4.8-9.6-4.8z"/></svg>';
+const KEBAB='<svg class="kebab" viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>';
+const path = k => `<svg viewBox="0 -960 960 960"><path d="${ICONS[k]}"/></svg>`;
+
+const overScore = a => { const [w,r]=limitsFor(a.state); const lv=level(a.dur,[w,r]); return lv==='alert'?2e6+a.dur: lv==='warn'?1e6+a.dur : a.dur/1000; };
+function cmp(a,b,key,dir){ const va=key==='over'?overScore(a):a[key], vb=key==='over'?overScore(b):b[key]; const r=typeof va==='number'?va-vb:String(va).localeCompare(String(vb)); return dir==='asc'?r:-r; }
+
+/* ---------- Route stats ---------- */
+function routeStats(){
+  const map=new Map();
+  calls.forEach(c=>{ const g=map.get(c.route)||{route:c.route,group:c.group,count:0,max:0}; g.count++; g.max=Math.max(g.max,c.wait); map.set(c.route,g); });
+  map.forEach(g=>{ const sk=agents.filter(a=>a.skills.includes(g.group)); g.logged=sk.length; g.total=sk.length+(OFFLINE_IN_GROUP[g.group]||0); g.ready=sk.filter(a=>a.state==='Ready').length; g.busy=sk.length-g.ready; });
+  return [...map.values()];
+}
+
+/* ---------- Tiles ---------- */
+const TILE_DEFS = [
+  {k:'talking',label:'Talking',c:'var(--state-talking)',icon:'talking'},
+  {k:'ready',label:'Ready',c:'var(--state-ready)',icon:'ready'},
+  {k:'hold',label:'Hold',c:'var(--state-hold)',icon:'hold'},
+  {k:'acw',label:'ACW',c:'var(--state-dnd)',icon:'ringing'},
+  {k:'notready',label:'Not Ready',c:'#b26a00',icon:'dnd'},
+  {k:'over',label:'Over limit',c:'var(--alert)',icon:null}
+];
+function renderTiles(){
+  const overList=agents.filter(a=>level(a.dur,limitsFor(a.state)));
+  const html = TILE_DEFS.map(t=>{
+    const list = t.k==='over'?overList:agents.filter(a=>category(a.state)===t.k);
+    const reds = list.filter(a=>level(a.dur,limitsFor(a.state))==='alert').length;
+    const ambers = list.filter(a=>level(a.dur,limitsFor(a.state))==='warn').length;
+    let sub = t.k==='over' ? (reds?`${reds} red · ${ambers} amber`:ambers?`${ambers} amber`:'All within limits') : reds?`${reds} over limit`:ambers?`${ambers} near limit`:'';
+    const cls = reds?'alert':ambers?'warn':'';
+    return `<button class="tile ${tileFilter===t.k?'on':''}" data-k="${t.k}" style="--c:${t.c}">
+      <div class="lbl">${t.icon?path(t.icon):''}${t.label}</div><div class="val">${list.length}</div><div class="sub ${cls}">${sub}</div></button>`;
+  }).join('');
+  const longest=Math.max(0,...calls.map(c=>c.wait)); const ql=level(longest,LIMITS.__queue);
+  const q = `<div class="gap"></div>
+    <div class="tile static" style="--c:var(--xima-navy)"><div class="lbl">Calls waiting</div><div class="val">${calls.length}</div><div class="sub">${new Set(calls.map(c=>c.route)).size} routes</div></div>
+    <div class="tile static" style="--c:${ql==='alert'?'var(--alert)':ql==='warn'?'var(--warn)':'var(--xima-navy)'}"><div class="lbl">Longest wait</div><div class="val">${fmtHMS(longest)}</div><div class="sub ${ql}">${ql==='alert'?'Over red limit':ql==='warn'?'Over amber limit':''}</div></div>`;
+  document.getElementById('tiles').innerHTML = html + q;
+}
+document.getElementById('tiles').addEventListener('click',e=>{
+  const b=e.target.closest('.tile[data-k]'); if(!b) return;
+  tileFilter = tileFilter===b.dataset.k?null:b.dataset.k; render();
+});
+
+/* ---------- Agents ---------- */
+function renderAgents(){
+  const sel = selectedRoute ? routeStats().find(r=>r.route===selectedRoute) : null;
+  let rows=[...agents];
+  if(tileFilter) rows = rows.filter(a=> tileFilter==='over' ? level(a.dur,limitsFor(a.state)) : category(a.state)===tileFilter);
+  if(sel && onlyRoute) rows = rows.filter(a=>a.skills.includes(sel.group));
+  rows.sort((a,b)=>{
+    if(sel){ const ra=a.skills.includes(sel.group)?(a.state==='Ready'?0:1):2, rb=b.skills.includes(sel.group)?(b.state==='Ready'?0:1):2; if(ra!==rb) return ra-rb; }
+    return cmp(a,b,sort.key,sort.dir)||a.name.localeCompare(b.name);
+  });
+  document.getElementById('agentBody').innerHTML = rows.map(a=>{
+    const [icon,color]=styleFor(a.state); const lim=limitsFor(a.state); const lv=level(a.dur,lim);
+    let rc = lv?`row-${lv}`:'', why='';
+    if(sel){ const sk=a.skills.includes(sel.group); if(!sk) rc+=' dim'; else if(a.state==='Ready'){ rc+=' can-take'; why='Can take'; } else { rc+=' skilled'; why=`Busy: ${a.state}`; } }
+    const limTxt = lv ? `<span class="limit">limit ${fmtShort(lv==='alert'?lim[1]:lim[0])}</span>` : '';
+    const durHtml = lv ? `<span class="flag ${lv}">${fmtDur(a.dur)}</span>${limTxt}` : fmtDur(a.dur);
+    return `<tr class="${rc}">
+      <td><div class="agent"><span class="avatar" style="border-color:${color}">${PERSON}</span>${esc(a.name)} <span class="ext">${a.ext}</span>${why?`<span class="why">${why}</span>`:''}</div></td>
+      <td><span class="state" style="background:${color}" title="${esc(a.state)}">${path(icon)}<span>${esc(a.state)}</span></span></td>
+      <td class="dur">${durHtml}</td>
+      <td>${KEBAB}</td></tr>`;
+  }).join('') || `<tr><td colspan="4" style="color:var(--text-faint);text-align:center">No agents match</td></tr>`;
+  document.getElementById('agentMeta').textContent = `${rows.length} of ${agents.length} logged in`;
+  document.getElementById('agentsCard').classList.toggle('routing',!!sel);
+  const banner=document.getElementById('banner');
+  if(sel){
+    banner.innerHTML = `<span>Route <b>${esc(sel.route)}</b> (${esc(sel.group)}): <b>${sel.logged}</b> of ${sel.total} logged in · <b>${sel.ready}</b> ready, <b>${sel.busy}</b> busy</span><span class="spacer"></span>
+      <button class="chip-btn ${onlyRoute?'on':''}" id="onlyBtn">Only these agents</button><button class="chip-btn" id="clearBtn">Clear</button>`;
+    banner.classList.add('show');
+  } else if(tileFilter){
+    const t=TILE_DEFS.find(x=>x.k===tileFilter);
+    banner.innerHTML = `<span>Filtered to <b>${t.label}</b></span><span class="spacer"></span><button class="chip-btn" id="clearBtn">Clear</button>`;
+    banner.classList.add('show');
+  } else banner.classList.remove('show');
+  document.querySelectorAll('th[data-key]').forEach(th=>{ const on=th.dataset.key===sort.key; th.classList.toggle('sorted',on); th.querySelector('.arrow').textContent=on?(sort.dir==='asc'?'▲':'▼'):'▲'; });
+  document.getElementById('sortSelect').value = `${sort.key}|${sort.dir}`;
+}
+document.getElementById('banner').addEventListener('click',e=>{
+  if(e.target.id==='clearBtn'){ selectedRoute=null; tileFilter=null; onlyRoute=false; render(); }
+  if(e.target.id==='onlyBtn'){ onlyRoute=!onlyRoute; render(); }
+});
+
+/* ---------- Queue ---------- */
+function renderQueue(){
+  const rows=routeStats().sort((a,b)=>cmp(a,b,qsort.key,qsort.dir)||b.max-a.max);
+  const longest=Math.max(1,...rows.map(r=>r.max));
+  document.getElementById('queueBody').innerHTML = rows.map(r=>{
+    const lv=level(r.max,LIMITS.__queue); const pct=Math.max(6,Math.round(r.max/longest*100));
+    return `<tr class="qrow ${selectedRoute===r.route?'sel':''}" data-route="${esc(r.route)}">
+      <td><div class="route" title="${esc(r.route)}">${esc(r.route)}</div><div class="group">${esc(r.group)}</div></td>
+      <td class="ctr"><span class="count">${r.count}</span></td>
+      <td class="ctr"><span class="avail ${r.logged?'':'none'}" title="${r.logged} logged in of ${r.total} agents in ${esc(r.group)} (${r.ready} ready, ${r.busy} busy)"><b>${r.logged}</b><small>/ ${r.total}</small></span></td>
+      <td><div class="maxw ${lv}"><span>${fmtHMS(r.max)}</span><div class="track"><div class="bar" style="width:${pct}%"></div></div></div></td></tr>`;
+  }).join('') + `<tr class="totals"><td>${rows.length} routes</td><td class="ctr">${calls.length}</td><td class="ctr">${agents.length} on</td><td class="num">${fmtHMS(Math.max(0,...rows.map(r=>r.max)))}</td></tr>`;
+  document.querySelectorAll('th[data-qkey]').forEach(th=>{ const on=th.dataset.qkey===qsort.key; th.classList.toggle('sorted',on); th.querySelector('.arrow').textContent=on?(qsort.dir==='asc'?'▲':'▼'):'▲'; });
+  document.getElementById('lgWarn').textContent = fmtShort(LIMITS.__queue[0])||'-';
+  document.getElementById('lgAlert').textContent = fmtShort(LIMITS.__queue[1])||'-';
+}
+document.getElementById('queueBody').addEventListener('click',e=>{
+  const tr=e.target.closest('tr.qrow'); if(!tr) return;
+  selectedRoute = selectedRoute===tr.dataset.route?null:tr.dataset.route; if(!selectedRoute) onlyRoute=false; tileFilter=null; render();
+});
+
+/* ---------- Sorting controls ---------- */
+document.querySelectorAll('th[data-key]').forEach(th=>th.addEventListener('click',()=>{ const k=th.dataset.key; sort = sort.key===k?{key:k,dir:sort.dir==='asc'?'desc':'asc'}:{key:k,dir:k==='dur'?'desc':'asc'}; render(); }));
+document.querySelectorAll('th[data-qkey]').forEach(th=>th.addEventListener('click',()=>{ const k=th.dataset.qkey; qsort = qsort.key===k?{key:k,dir:qsort.dir==='asc'?'desc':'asc'}:{key:k,dir:k==='route'?'asc':(k==='logged'?'asc':'desc')}; render(); }));
+document.getElementById('sortSelect').addEventListener('change',e=>{ const [key,dir]=e.target.value.split('|'); sort={key,dir}; render(); });
+
+/* ---------- Density ---------- */
+const denseBtn=document.getElementById('denseBtn'), comfyBtn=document.getElementById('comfyBtn');
+denseBtn.onclick=()=>{ document.body.classList.remove('comfortable'); denseBtn.classList.add('on'); comfyBtn.classList.remove('on'); };
+comfyBtn.onclick=()=>{ document.body.classList.add('comfortable'); comfyBtn.classList.add('on'); denseBtn.classList.remove('on'); };
+
+/* ---------- Settings drawer ---------- */
+const toMS = v => v==null?'':`${Math.floor(v/60)}:${String(v%60).padStart(2,'0')}`;
+const fromMS = str => { str=str.trim(); if(!str) return null; if(str.includes(':')){ const [m,sec]=str.split(':'); const v=(+m||0)*60+(+sec||0); return isNaN(v)?undefined:v; } const v=parseFloat(str); return isNaN(v)?undefined:Math.round(v*60); };
+function limitRow(key,label,color){
+  const [a,r]=LIMITS[key]||[null,null];
+  return `<div class="lim"><span class="nm">${color?`<span class="sw" style="background:${color}"></span>`:''}${esc(label)}</span>
+    <label class="field warn"><input type="text" inputmode="numeric" data-key="${esc(key)}" data-i="0" value="${toMS(a)}" placeholder="off"><small>m:ss</small></label>
+    <label class="field alert"><input type="text" inputmode="numeric" data-key="${esc(key)}" data-i="1" value="${toMS(r)}" placeholder="off"><small>m:ss</small></label></div>`;
+}
+function renderSettings(){
+  const states=[...new Set(Object.keys(DEFAULT_LIMITS).filter(k=>k!=='__queue').concat(agents.map(a=>a.state)))];
+  document.getElementById('limitRows').innerHTML = states.map(s=>limitRow(s,s,styleFor(s)[1])).join('');
+  document.getElementById('queueLimitRow').innerHTML = limitRow('__queue','Max wait per route','var(--xima-navy)');
+}
+document.querySelector('.drawer').addEventListener('input',e=>{
+  const i=e.target; if(!i.dataset.key) return;
+  const arr = LIMITS[i.dataset.key] ? [...LIMITS[i.dataset.key]] : [null,null];
+  const v=fromMS(i.value); if(v===undefined) return; arr[+i.dataset.i] = v;
+  LIMITS[i.dataset.key]=arr; saveLimits(); render();
+});
+const openS=()=>{ renderSettings(); document.body.classList.add('settings'); };
+const closeS=()=>document.body.classList.remove('settings');
+document.getElementById('openSettings').onclick=openS;
+document.getElementById('closeSettings').onclick=closeS;
+document.getElementById('doneSettings').onclick=closeS;
+document.getElementById('scrim').onclick=closeS;
+document.getElementById('resetLimits').onclick=()=>{ LIMITS=structuredClone(DEFAULT_LIMITS); saveLimits(); renderSettings(); render(); };
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeS(); });
+
+/* ---------- Render loop ---------- */
+function render(){ renderTiles(); renderAgents(); renderQueue(); }
+setInterval(()=>{ agents.forEach(a=>a.dur++); calls.forEach(c=>c.wait++); render(); },1000);
+render();
+</script>
+</body>
+</html>
