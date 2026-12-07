@@ -152,6 +152,24 @@
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
   .note{font-size:11px;color:var(--text-faint);padding:0 20px 10px}
 
+  /* Routes / Queues switch */
+  .seg.small{height:30px}
+  .seg.small button{font-size:13px;padding:0 12px;letter-spacing:.3px}
+  .hint{font-size:12px;color:var(--text-faint);padding:8px 20px 0}
+  .qtable2{display:none}
+  .mode-queue .qtable1{display:none}
+  .mode-queue .qtable2{display:table}
+  .queue .qtable2 col.c-q-agents{width:84px}.queue .qtable2 col.c-q-wait{width:66px}.queue .qtable2 col.c-q-max{width:92px}
+  .qname{font-weight:500;color:var(--xima-navy);font-size:13px;line-height:17px}
+  .mix{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#eee}
+  .mix i{display:block;height:100%}
+  .mixtxt{font-size:11px;color:var(--text-faint);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mixtxt b{font-weight:500;color:var(--ok)}
+  .mixtxt b.zero{color:var(--alert)}
+  .qwait{font-size:13px;font-variant-numeric:tabular-nums;font-weight:500}
+  .qwait.warn{color:#a35f00}.qwait.alert{color:var(--alert)}
+  .qwait.none{color:var(--text-faint);font-weight:400}
+
   /* Settings drawer */
   .scrim{position:fixed;inset:0;background:rgba(0,0,0,.32);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
   .drawer{position:fixed;top:0;right:0;bottom:0;width:440px;background:#fff;box-shadow:-4px 0 16px rgba(0,0,0,.2);transform:translateX(100%);transition:transform .25s;z-index:21;display:flex;flex-direction:column}
@@ -241,13 +259,16 @@
       </div>
     </section>
 
-    <aside class="card queue">
+    <aside class="card queue" id="queueCard">
       <div class="card-head">
-        <h2>Calls in Queue</h2>
-        <span class="meta">Click a route to see who can take it</span>
+        <h2 id="qTitle">Calls in Queue</h2>
+        <div class="seg small" id="qMode" role="radiogroup" aria-label="Group by">
+          <button data-m="route" class="on">By route</button><button data-m="queue">By queue</button>
+        </div>
       </div>
+      <div class="hint" id="qHint">Click a route to see who can take it</div>
       <div class="scroll">
-        <table>
+        <table class="qtable1">
           <colgroup><col><col class="c-wait"><col class="c-agents"><col class="c-max"></colgroup>
           <thead><tr>
             <th class="sortable" data-qkey="route">Route Name<span class="arrow"></span></th>
@@ -257,9 +278,19 @@
           </tr></thead>
           <tbody id="queueBody"></tbody>
         </table>
+        <table class="qtable2">
+          <colgroup><col><col class="c-q-agents"><col class="c-q-wait"><col class="c-q-max"></colgroup>
+          <thead><tr>
+            <th class="sortable" data-q2key="group">Queue<span class="arrow"></span></th>
+            <th class="sortable ctr" data-q2key="logged" title="Logged-in agents / total agents in this queue">Online<span class="arrow"></span></th>
+            <th class="sortable ctr" data-q2key="count" title="Calls waiting in this queue">Waiting<span class="arrow"></span></th>
+            <th class="sortable num" data-q2key="max">Longest<span class="arrow"></span></th>
+          </tr></thead>
+          <tbody id="queueBody2"></tbody>
+        </table>
       </div>
       <div class="legend">
-        <span><b style="color:var(--text);font-weight:500">x</b> / y = logged in / total in skill</span>
+        <span><b style="color:var(--text);font-weight:500">x</b> / y = logged in / total</span>
         <span><span class="dot" style="background:#f2b33d"></span>Wait <span id="lgWarn"></span>+</span>
         <span><span class="dot" style="background:var(--alert)"></span>Wait <span id="lgAlert"></span>+</span>
       </div>
@@ -358,6 +389,20 @@ const limitsFor = st => LIMITS[st] || [null,null];
 const agents = AGENTS_RAW.map(([full,state,d])=>{
   const m=full.match(/^(.*) \((\d+)\)$/); return {name:m[1], ext:m[2], state, dur:parseDur(d), skills:skillsFor(m[2])};
 });
+/* ---------- Prototype extra queues (sample data) ---------- */
+OFFLINE_IN_GROUP["Bookings Team"] = 4;                 // 4 assigned, none logged in
+ROUTE_GROUP["Bookings Team - Main Line"] = "Bookings Team";
+CALLS_RAW.push(["Bookings Team - Main Line","00:02:40"],["Bookings Team - Main Line","00:00:52"]);
+const EXTRA_QUEUES = ["Accounts Receivable","After Hours Medical","Aged Care Line","Body Corporate","Builders Hotline","Car Rentals","Council Services","Dental Group","Emergency Plumbing","Energy Faults","Event Tickets","Fleet Services","Funeral Services","Gym Memberships","Home Loans","Hotel Reservations","IT Helpdesk","Insurance Claims","Legal Intake","Locksmiths","Medical Imaging","NDIS Support","Pest Control","Pharmacy Orders","Property Management","Real Estate Leads","Roadside Assist","School Absences","Solar Installs","Vet Clinics"];
+EXTRA_QUEUES.forEach((q,i)=>{
+  const c = 2 + (i*5) % 9, start = (i*11) % agents.length;   // 2 to 10 logged-in agents per queue
+  for(let k=0;k<c;k++) agents[(start + k*5) % agents.length].skills.push(q);
+  OFFLINE_IN_GROUP[q] = (i*7) % 15 + 2;
+  const route = q + " - Main Line"; ROUTE_GROUP[route] = q;
+  const n = [0,1,0,2,0,0,1,3,0,1,0,0,2,0,1][i % 15];     // calls waiting
+  for(let k=0;k<n;k++){ const w=((i*37+k*53)%170)+5; CALLS_RAW.push([route, `00:${String(Math.floor(w/60)).padStart(2,'0')}:${String(w%60).padStart(2,'0')}`]); }
+});
+
 /* Illustrative: which route each on-call agent is handling (picked from routes in their skill groups) */
 const ON_CALL = new Set(['Talking','Hold','Ringing','ACW']);
 agents.forEach(a=>{
@@ -368,7 +413,7 @@ agents.forEach(a=>{
 const calls = CALLS_RAW.map(([route,w])=>({route,wait:parseHMS(w),group:ROUTE_GROUP[route]}));
 
 let sort={key:'name',dir:'asc'}, qsort={key:'max',dir:'desc'};
-let tileFilter=null, selectedRoute=null, onlyRoute=false;
+let tileFilter=null, selectedRoute=null, selectedQueue=null, onlyRoute=false, qMode='route', q2sort={key:'count',dir:'desc'};
 
 const PERSON='<svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8V24h19.2v-4.8c0-3.2-6.4-4.8-9.6-4.8z"/></svg>';
 const KEBAB='<svg class="kebab" viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>';
@@ -384,6 +429,19 @@ function routeStats(){
   calls.forEach(c=>{ const g=map.get(c.route)||{route:c.route,group:c.group,count:0,max:0}; g.count++; g.max=Math.max(g.max,c.wait); map.set(c.route,g); });
   map.forEach(g=>{ const sk=agents.filter(a=>a.skills.includes(g.group)); g.logged=sk.length; g.total=sk.length+(OFFLINE_IN_GROUP[g.group]||0); g.ready=sk.filter(a=>a.state==='Ready').length; g.busy=sk.length-g.ready; });
   return [...map.values()];
+}
+
+/* ---------- Queue (skill group) stats ---------- */
+function queueStats(){
+  return Object.keys(OFFLINE_IN_GROUP).map(group=>{
+    const sk=agents.filter(a=>a.skills.includes(group));
+    const by=k=>sk.filter(a=>category(a.state)===k).length;
+    const qc=calls.filter(c=>c.group===group);
+    const ready=by('ready');
+    return {group, logged:sk.length, total:sk.length+(OFFLINE_IN_GROUP[group]||0), ready, busy:sk.length-ready,
+      talking:by('talking'), hold:by('hold'), acw:by('acw'), notready:by('notready'),
+      count:qc.length, max:Math.max(0,...qc.map(c=>c.wait))};
+  });
 }
 
 /* ---------- Tiles ---------- */
@@ -419,7 +477,7 @@ document.getElementById('tiles').addEventListener('click',e=>{
 
 /* ---------- Agents ---------- */
 function renderAgents(){
-  const sel = selectedRoute ? routeStats().find(r=>r.route===selectedRoute) : null;
+  const sel = selectedRoute ? routeStats().find(r=>r.route===selectedRoute) : selectedQueue ? queueStats().find(q=>q.group===selectedQueue) : null;
   let rows=[...agents];
   if(tileFilter) rows = rows.filter(a=> tileFilter==='over' ? level(a.dur,limitsFor(a.state)) : category(a.state)===tileFilter);
   if(sel && onlyRoute) rows = rows.filter(a=>a.skills.includes(sel.group));
@@ -444,7 +502,7 @@ function renderAgents(){
   document.getElementById('agentsCard').classList.toggle('routing',!!sel);
   const banner=document.getElementById('banner');
   if(sel){
-    banner.innerHTML = `<span>Route <b>${esc(sel.route)}</b> (${esc(sel.group)}): <b>${sel.logged}</b> of ${sel.total} logged in · <b>${sel.ready}</b> ready, <b>${sel.busy}</b> busy</span><span class="spacer"></span>
+    banner.innerHTML = `<span>${sel.route?`Route <b>${esc(sel.route)}</b> (${esc(sel.group)})`:`Queue <b>${esc(sel.group)}</b>`}: <b>${sel.logged}</b> of ${sel.total} logged in · <b>${sel.ready}</b> ready, <b>${sel.busy}</b> busy</span><span class="spacer"></span>
       <button class="chip-btn ${onlyRoute?'on':''}" id="onlyBtn">Only these agents</button><button class="chip-btn" id="clearBtn">Clear</button>`;
     banner.classList.add('show');
   } else if(tileFilter){
@@ -456,7 +514,7 @@ function renderAgents(){
   document.getElementById('sortSelect').value = `${sort.key}|${sort.dir}`;
 }
 document.getElementById('banner').addEventListener('click',e=>{
-  if(e.target.id==='clearBtn'){ selectedRoute=null; tileFilter=null; onlyRoute=false; render(); }
+  if(e.target.id==='clearBtn'){ selectedRoute=null; selectedQueue=null; tileFilter=null; onlyRoute=false; render(); }
   if(e.target.id==='onlyBtn'){ onlyRoute=!onlyRoute; render(); }
 });
 
@@ -478,7 +536,37 @@ function renderQueue(){
 }
 document.getElementById('queueBody').addEventListener('click',e=>{
   const tr=e.target.closest('tr.qrow'); if(!tr) return;
-  selectedRoute = selectedRoute===tr.dataset.route?null:tr.dataset.route; if(!selectedRoute) onlyRoute=false; tileFilter=null; render();
+  selectedRoute = selectedRoute===tr.dataset.route?null:tr.dataset.route; selectedQueue=null; if(!selectedRoute) onlyRoute=false; tileFilter=null; render();
+});
+
+function renderQueue2(){
+  const rows=queueStats().sort((a,b)=>cmp(a,b,q2sort.key,q2sort.dir)||b.count-a.count||a.group.localeCompare(b.group));
+  const seg=(n,c,label,q)=> n?`<i style="width:${n/q.logged*100}%;background:${c}" title="${n} ${label}"></i>`:'';
+  document.getElementById('queueBody2').innerHTML = rows.map(q=>{
+    const lv=q.count?level(q.max,LIMITS.__queue):'';
+    const away=q.acw+q.notready;
+    return `<tr class="qrow ${selectedQueue===q.group?'sel':''}" data-queue="${esc(q.group)}">
+      <td><div class="qname">${esc(q.group)}</div>
+        <div class="mix" style="margin-top:5px">${q.logged?seg(q.ready,'var(--state-ready)','ready',q)+seg(q.talking,'var(--state-talking)','talking',q)+seg(q.hold,'var(--state-hold)','on hold',q)+seg(away,'var(--state-dnd)','ACW / not ready',q):''}</div>
+        <div class="mixtxt">${q.logged?`<b class="${q.ready?'':'zero'}">${q.ready} ready</b> · ${q.talking} talking · ${q.hold} hold · ${away} away`:'<b class="zero">No agents logged in</b>'}</div></td>
+      <td class="ctr"><span class="avail ${q.logged?'':'none'}" title="${q.logged} logged in of ${q.total}"><b>${q.logged}</b><small>/ ${q.total}</small></span></td>
+      <td class="ctr">${q.count?`<span class="count">${q.count}</span>`:'<span class="qwait none">0</span>'}</td>
+      <td class="num"><span class="qwait ${q.count?lv:'none'}">${q.count?fmtHMS(q.max):'-'}</span></td></tr>`;
+  }).join('') + `<tr class="totals"><td>${rows.length} queues</td><td class="ctr">${agents.length} on</td><td class="ctr">${calls.length}</td><td class="num">${fmtHMS(Math.max(0,...calls.map(c=>c.wait)))}</td></tr>`;
+  document.querySelectorAll('th[data-q2key]').forEach(th=>{ const on=th.dataset.q2key===q2sort.key; th.classList.toggle('sorted',on); th.querySelector('.arrow').textContent=on?(q2sort.dir==='asc'?'▲':'▼'):'▲'; });
+}
+document.getElementById('queueBody2').addEventListener('click',e=>{
+  const tr=e.target.closest('tr.qrow'); if(!tr) return;
+  selectedQueue = selectedQueue===tr.dataset.queue?null:tr.dataset.queue; selectedRoute=null; if(!selectedQueue) onlyRoute=false; tileFilter=null; render();
+});
+document.querySelectorAll('th[data-q2key]').forEach(th=>th.addEventListener('click',()=>{ const k=th.dataset.q2key; q2sort = q2sort.key===k?{key:k,dir:q2sort.dir==='asc'?'desc':'asc'}:{key:k,dir:k==='group'||k==='logged'?'asc':'desc'}; render(); }));
+document.getElementById('qMode').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-m]'); if(!b) return;
+  qMode=b.dataset.m;
+  document.querySelectorAll('#qMode button').forEach(x=>x.classList.toggle('on',x===b));
+  document.getElementById('queueCard').classList.toggle('mode-queue',qMode==='queue');
+  document.getElementById('qHint').textContent = qMode==='queue' ? 'Agents online in each queue. Click a queue to see its agents' : 'Click a route to see who can take it';
+  render();
 });
 
 /* ---------- Sorting controls ---------- */
@@ -521,7 +609,7 @@ document.getElementById('resetLimits').onclick=()=>{ LIMITS=structuredClone(DEFA
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeS(); });
 
 /* ---------- Render loop ---------- */
-function render(){ renderTiles(); renderAgents(); renderQueue(); }
+function render(){ renderTiles(); renderAgents(); renderQueue(); renderQueue2(); }
 setInterval(()=>{ agents.forEach(a=>a.dur++); calls.forEach(c=>c.wait++); render(); },1000);
 render();
 </script>
